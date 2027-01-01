@@ -82,8 +82,8 @@ import logging
 import logging.handlers
 import argparse
 import zipfile
-import urllib2
 import os
+from urllib import request
 from bs4 import BeautifulSoup
 
 #Setup command line option and argument parsing
@@ -194,7 +194,7 @@ class gdx_grab():
 
 
     def get_url_links(self, url, pattern, filenamesplit):
-        r = urllib2.urlopen(url)
+        r = request.urlopen(url)
         s = BeautifulSoup(r)
         url_list = {}
         for a in s.find_all('a', href=True):
@@ -207,7 +207,7 @@ class gdx_grab():
 
 
     def save_file(self, url, filename):
-        r = urllib2.urlopen(url)
+        r = request.urlopen(url)
         gdxzip = r.read()
         msg = "Saving to %s" % filename
         log.info(msg.center(self.ml, ' '))
@@ -235,7 +235,7 @@ class gdx_grab():
             msg = "Downloading GDX archive for %s" % self.year
             log.info(msg.center(self.ml, ' '))
             url_list = self.get_url_links(self.build_base_url(), 'GDX_Files.zip', 'Archives')
-            for zfile, url in url_list.iteritems():
+            for zfile, url in url_list.items():
                 if int(zfile[:4]) == self.year:
                     msg = "Downloading archive zipfile %s" % zfile
                     log.info(msg.center(self.ml, ' '))
@@ -253,7 +253,7 @@ class gdx_grab():
         log.info(msg.center(self.ml, ' '))
         url_list = self.get_url_links(self.build_base_url(year=False),
                                       '.gdx', 'GDX')
-        for name, url in url_list.iteritems():
+        for name, url in url_list.items():
             # print name, url
             if len(name.split('_')) > 2:
                 if name.split('_')[2][0] == 'F':
@@ -291,14 +291,16 @@ class gdx_grab():
         import pandas as pd
         fnl = pd.DataFrame({'filename': pd.Series(os.listdir(self.gdx_ext))})
         # print len(fnl)
-        fnl = fnl.ix[fnl.filename.map(lambda x: x[0:3] == 'FP_'), :]
-        fnl.filename = fnl.filename.map(lambda x: x.split('.')[0])
+        fnl = fnl.loc[fnl.filename.map(lambda x: x[0:3] == 'FP_'), :]
+        fnl['filename'] = fnl.filename.map(lambda x: x.split('.')[0])
         fnl.index = fnl.filename.map(lambda x: datetime(int(x[3:7]),
                                                         int(x[7:9]),
                                                         int(x[9:11])))
-        fnl = fnl.sort()
+        fnl = fnl.sort_index()
+        start = self.start if isinstance(self.start, str) else pd.Timestamp(self.start)
+        end = self.end if isinstance(self.end, str) else pd.Timestamp(self.end)
         f = open('FileNameList.inc', 'w')
-        for fn in fnl.ix[self.start:self.end, :].filename.values:
+        for fn in fnl.loc[start:end, 'filename'].values:
             f.write(fn + '\n')
         f.close()
 
